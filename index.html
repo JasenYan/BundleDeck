@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>BundleDeck · Steam Bundle Toolkit</title>
+<!doctype html><html lang="en"><meta charset=utf-8><script>if(new URLSearchParams(location.search).get("lang")!=="en")location.replace("/zh")</script><meta name=viewport content="width=device-width,initial-scale=1"><title>BundleDeck · Steam Bundle Toolkit</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#10141c;color:#edf2fa;font:15px/1.6 "Microsoft YaHei",sans-serif;color-scheme:dark}header,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{background:#191f2b;padding:16px 5%;border-bottom:1px solid #303847}strong{font-size:21px;letter-spacing:1px;margin-right:28px}i{color:#68e3cd}main{max-width:1220px;margin:auto;padding:24px}button,input,textarea,select,.tag{background:#242d3c;border:1px solid #364256;color:inherit;font:inherit;border-radius:8px;padding:8px 14px;max-width:100%}button,select,label{cursor:pointer}button:hover,.drop:hover,.over{border-color:#68e3cd!important}button:disabled{opacity:.45;cursor:default}.primary{background:#74ead2;color:#102725;font-weight:bold;border:0}.on,.ok{color:#73e6cf}.on{background:#203d40;border-color:#396864}nav button{background:transparent;border-color:transparent}.end{margin-left:auto}.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;align-items:start}.panel{background:#1a212e;border:1px solid #2e3848;border-radius:14px;padding:21px;margin:14px 0;min-width:0}h2,h3,p{margin:8px 0 15px}.muted,small{color:#9cacc2}input:not([type=checkbox]),textarea{width:100%;background:#121823;margin:6px 0 14px}textarea{resize:vertical}input[type=checkbox]{accent-color:#65e3c8}select{flex:1;min-width:0}.preview{display:flex;justify-content:center;background:#0e131b;align-items:center;height:340px;border-radius:9px;margin:16px 0;overflow:hidden}.preview img{height:auto;max-height:100%;max-width:50%;cursor:zoom-in}.cards,.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.drop{border:2px dashed #41536b;border-radius:12px;text-align:center;display:block;padding:14px;margin:12px 0;cursor:pointer}.slot{height:150px;display:flex;align-items:center;justify-content:center;background:#121823;margin:8px 0}.slot img{max-width:100%;max-height:100%}.bad{color:#ff9989;white-space:pre-wrap}.copy{white-space:pre-wrap;overflow-wrap:anywhere;max-height:290px;overflow:auto;background:#131924;padding:14px;border-radius:8px;margin:10px 0}#tip{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#dcfff7;color:#102725;padding:12px 20px;border-radius:12px;box-shadow:0 4px 24px #0006}dialog{background:#191f2b;border:0;border-radius:12px;max-width:96vw}dialog img{max-width:90vw;max-height:85vh}dialog::backdrop{background:#000b}body.busy{pointer-events:none;opacity:.8}@media(max-width:850px){.grid{display:block}.preview{height:230px}main{padding:12px}}
 #picker{width:820px;padding:24px;color:inherit}
@@ -147,10 +147,10 @@ function edit(){
  main.innerHTML=`<div class=row><h2>${d.id?'Edit ':'Add '}game</h2><small id=state>${dirty?'Unsaved':''}</small><button class=end onclick="go(1)">Back to library</button><button class=primary onclick="saveGame()">Save template</button></div>
  <div class=panel>Internal name<input maxlength=45 id=name value="${esc(d.name)}" oninput="d.name=this.value;changed()">
  <div class=row>${Object.keys(d.langs).map(c=>`<button class="${c==k?'on':''}" onclick="k='${c}';edit()">${lang(c)}${d.langs[c].source?" ↗ "+lang(d.langs[c].source):""}　${mark(d.langs[c])}</button>`).join('')}<button onclick="addLang()">＋ Add language</button><button class="end bad" onclick="deleteLang()">Delete ${lang(k)}</button></div></div>
- <div class=grid><div class=panel><h3>${lang(k)} · PNG artwork　${mark(l)}</h3>${linkPanel(l)}
- <label class=drop id=folder>＋ Click or drop a folder · Sort by language<input hidden type=file webkitdirectory multiple></label>
+ <div class=grid><div class=panel><h3>${lang(k)} · Artwork　${mark(l)}</h3>${linkPanel(l)}
+ <small>PNG · JPG/JPEG · WebP · GIF · BMP · AVIF — Animated images use the first frame. Output is PNG.</small><label class=drop id=folder>＋ Click or drop a folder · Sort by language<input hidden type=file webkitdirectory multiple></label>
  <small>Example filename　231x174 ENG.png　·　Drop individual files into the slots below</small><div id=report></div>
- <div class=slots>${sizes.map((s,i)=>`<div><label class=drop>${s} ${l.pics[s]?'✓':''}<div class=slot>${l.pics[s]?'<img src="'+l.pics[s]+'">':'＋ Drop or choose PNG'}</div><input type=file hidden accept="image/png"></label><div class=bad>${esc(errors[k+s])}</div>${l.pics[s]?`<button onclick="zoom(this.parentNode.querySelector('img'))">Zoom</button> <button onclick="removePic('${s}')">Remove</button>`:''}</div>`).join('')}</div></div>
+ <div class=slots>${sizes.map((s,i)=>`<div><label class=drop>${s} ${l.pics[s]?'✓':''}<div class=slot>${l.pics[s]?'<img src="'+l.pics[s]+'">':'＋ Drop or choose image'}</div><input type=file hidden accept=".png,.jpg,.jpeg,.jfif,.webp,.gif,.bmp,.avif"></label><div class=bad>${esc(errors[k+s])}</div>${l.pics[s]?`<button onclick="zoom(this.parentNode.querySelector('img'))">Zoom</button> <button onclick="removePic('${s}')">Remove</button>`:''}</div>`).join('')}</div></div>
  <div class=panel><h3>${lang(k)} · Game text</h3>${['title','desc'].map((field,i)=>`<div class=row>${i?'Description':'Display title'}<label class="end ok">Import TXT<input hidden type=file accept=".txt" onchange="loadText(this,'${field}')"></label></div><textarea id="${field}" rows="${i?12:1}" oninput="d.langs[k].${field}=this.value;changed()">${esc(l[field])}</textarea>`).join('')}<small>Supports Emoji and multiple lines, Files are stored locally on save. </small></div></div>`
  $('#report').textContent=report;$('#report').className=report.includes('failed')?'bad':'ok'
  main.querySelectorAll('.drop').forEach((el,i)=>{
@@ -175,19 +175,35 @@ async function walk(entry){
 }
 async function loadText(input,f){if(input.files[0]){let l=d.langs[k];l[f]=await input.files[0].text();changed();edit()}}
 function removePic(s){if(confirm('Remove image? Changes apply when saved. ')){delete d.langs[k].pics[s];changed();edit()}}
+async function readArtwork(file,target){
+ const bytes=new Uint8Array(await file.slice(0,16).arrayBuffer())
+ const sig=String.fromCharCode(...bytes)
+ const png=sig.startsWith('\x89PNG\r\n\x1a\n')
+ if(!png&&!sig.startsWith('\xff\xd8\xff')&&!sig.startsWith('BM')&&!/^GIF8[79]a/.test(sig)&&!(sig.startsWith('RIFF')&&sig.slice(8,12)=='WEBP')&&!/^ftyp(avi[fs])/.test(sig.slice(4)))
+  throw Error('Unsupported format. Use PNG / JPG / WebP / GIF / BMP / AVIF')
+ let bitmap
+ try{bitmap=await createImageBitmap(file)}catch{throw Error('Cannot decode image. Check the file or browser support.')}
+ try{
+  const actual=bitmap.width+'x'+bitmap.height
+  if(!sizes.includes(actual)||(target&&target!==actual))throw Error('Found '+actual+', expected '+(target||sizes.join(' / ')))
+  if(png){
+   const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file)})
+   return {actual,src:'data:image/png;base64,'+src.split(',')[1]}
+  }
+  const canvas=document.createElement('canvas')
+  canvas.width=bitmap.width;canvas.height=bitmap.height
+  canvas.getContext('2d').drawImage(bitmap,0,0)
+  return {actual,src:canvas.toDataURL('image/png')}
+ }finally{bitmap.close()}
+}
 async function upload(files,target){
  if(!files.length)return
  if(target&&files.length!=1)return alert('Drop one image at a time')
  let issues=[],ok=0,seen=new Set();document.body.classList.add('busy');errors={}
  try{for(let file of files)try{
- let code=file.name.match(/(?:^|[ _.-])([a-z][a-z0-9-]{1,14})\.png$/i)?.[1].toUpperCase()
+ let code=file.name.match(/(?:^|[ _.-])([a-z][a-z0-9-]{1,14})\.(?:png|jpe?g|jfif|webp|gif|bmp|avif)$/i)?.[1].toUpperCase()
  code=aliases.get(code);if(!target&&!code)throw Error('Unknown Steam languages, Choose the language and drop files individually')
- let src=await new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Cannot read file'));r.readAsDataURL(file)})
- if(!src.includes('base64,iVBORw0KGgo'))throw Error('Choose a valid PNG image')
- src='data:image/png;base64,'+src.split(',')[1]
- let img=new Image();img.src=src;await img.decode()
- let actual=img.naturalWidth+'x'+img.naturalHeight,s=target||actual,c=target?k:code
- if(actual!=s||!sizes.includes(s))throw Error('Found  '+actual+', expected  '+(target||sizes.join(' / ')))
+ const {actual,src}=await readArtwork(file,target),s=target||actual,c=target?k:code
  let label=file.name.match(/(\d+)[x×](\d+)/i)
  if(!target&&label&&label[1]+'x'+label[2]!=actual&&!confirm(file.name+' Filename dimensions differ, use  '+actual+' Import?'))continue
  if(target&&code&&code!=k&&!confirm('File language is  '+code+', import into  '+k+'?'))continue
@@ -214,12 +230,14 @@ function swapGames(){let prev=pairs[0];[a,b]=[b,a];work(false);if(mix){document.
 function work(reset=true){
  if(!b){main.innerHTML='<h2>Workspace</h2>Add two games to begin';return}
  let keys=[...new Set([...Object.keys(a.langs),...Object.keys(b.langs)])].sort((x,y)=>Number(y=='ENG')-Number(x=='ENG'))
- if(reset){view=0;active=[keys.find(c=>!missing(a.langs[c])&&!missing(b.langs[c]))||keys[0]]}
+ const eligible=keys.filter(c=>!missing(a.langs[c])&&!missing(b.langs[c]))
+ const gaps=keys.filter(c=>!eligible.includes(c)).map(c=>lang(c)+' · '+[a,b].filter(g=>missing(g.langs[c])).map(g=>g.name+' ('+missing(g.langs[c])+')').join(' / '))
+ if(reset){view=0;active=eligible}
  main.innerHTML=`<div class=row><h2>Workspace</h2><small class=end>Steam Bundles　/　Local workspace</small></div>
  <div class=panel><div class=row>Left<select onchange="a=games[this.selectedIndex];work()">${options(a)}</select><button onclick="swapGames()">⇄ Swap</button>Right<select onchange="b=games[this.selectedIndex];work()">${options(b)}</select>
  <select style="max-width:180px" onchange="mode=this.value;work()">${['all','image','text'].map((v,i)=>`<option value="${v}" ${v==mode?'selected':''}>${['image + Text','Images only','Text only'][i]}</option>`).join('')}</select></div>
- <div class=row style="margin-top:18px">${mix?[a,b].map((g,i)=>`<select id="side${i}" onchange="render()">${Object.keys(g.langs).map(c=>`<option value="${c}">${lang(c)}</option>`).join('')}</select>`).join(' × '):keys.map(c=>`<label class=tag><input type=checkbox ${active.includes(c)?'checked':''} onchange="toggle('${c}',this.checked)"> ${lang(c)}</label>`).join('')}
- <button class=end onclick="mix=!mix;work()">${mix?'Match languages':'Mix languages'}</button></div></div><div id=result></div>`;render()
+ <div class=row style="margin-top:18px">${mix?"":`<button id="selectAll" onclick="work()">${eligible.length===keys.length?"All languages":"Select all available"} (${eligible.length}/${keys.length})</button>`}${mix?[a,b].map((g,i)=>`<select id="side${i}" onchange="render()">${Object.keys(g.langs).map(c=>`<option value="${c}">${lang(c)}</option>`).join('')}</select>`).join(' × '):keys.map(c=>`<label class=tag><input type=checkbox ${active.includes(c)?'checked':''} onchange="toggle('${c}',this.checked)"> ${lang(c)}</label>`).join('')}
+ <button class=end onclick="mix=!mix;work()">${mix?'Match languages':'Mix languages'}</button></div>${!mix&&gaps.length?`<small class=bad>Incomplete languages (excluded from Select all) · ${esc(gaps.join(' ｜ '))}</small>`:''}</div><div id=result></div>`;render()
 }
 function render(){
  pairs=mix?[[$('#side0').value,$('#side1').value]]:active.map(c=>[c,c])
@@ -245,8 +263,9 @@ async function runExport(){
  let btn=$('#exportBtn');btn.disabled=true
  try{let folder=await api('export',{...job,confirmed:true});toast('Exported to  exports/'+folder);await api('open',folder)}finally{btn.disabled=false}
 }
-reload().then(()=>go(0))
+if(new URLSearchParams(location.search).get("lang")==="en")reload().then(()=>go(0))
 </script></html>
+
 
 
 

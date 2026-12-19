@@ -7,7 +7,7 @@
 #choices label:has(:checked){border-color:#68e3cd;color:#74ead2}
 #choices label:has(:disabled){opacity:.55;cursor:default}
 </style>
-<header><strong><i>◩</i> BundleDeck</strong><nav></nav><a style="color:#74ead2" href="/">English</a><button class="primary end" onclick="go(3)">＋ 添加游戏</button></header>
+<header><strong><i>◩</i> BundleDeck</strong><nav></nav><a style="color:#74ead2" href="/?lang=en">English</a><button class="primary end" onclick="go(3)">＋ 添加游戏</button></header>
 <main></main><div hidden id=tip></div><dialog onclick="this.close()"><img></dialog>
 <dialog id="picker" aria-labelledby="pickerTitle">
 <h3 id="pickerTitle">添加 Steam 语言</h3><small>可多选，灰色表示已添加。阿拉伯语的平台支持有限。</small>
@@ -147,10 +147,10 @@ function edit(){
  main.innerHTML=`<div class=row><h2>${d.id?'编辑':'添加'}游戏</h2><small id=state>${dirty?'未保存':''}</small><button class=end onclick="go(1)">返回模板库</button><button class=primary onclick="saveGame()">保存模板</button></div>
  <div class=panel>内部名称<input maxlength=45 id=name value="${esc(d.name)}" oninput="d.name=this.value;changed()">
  <div class=row>${Object.keys(d.langs).map(c=>`<button class="${c==k?'on':''}" onclick="k='${c}';edit()">${lang(c)}${d.langs[c].source?" ↗ "+lang(d.langs[c].source):""}　${mark(d.langs[c])}</button>`).join('')}<button onclick="addLang()">＋ 添加语言</button><button class="end bad" onclick="deleteLang()">删除${lang(k)}</button></div></div>
- <div class=grid><div class=panel><h3>${lang(k)} · PNG 素材　${mark(l)}</h3>${linkPanel(l)}
- <label class=drop id=folder>＋ 点击或拖入整个文件夹 · 按语言自动归类<input hidden type=file webkitdirectory multiple></label>
+ <div class=grid><div class=panel><h3>${lang(k)} · 图片素材　${mark(l)}</h3>${linkPanel(l)}
+ <small>PNG · JPG/JPEG · WebP · GIF · BMP · AVIF — 动图只取首帧，统一导出 PNG。</small><label class=drop id=folder>＋ 点击或拖入整个文件夹 · 按语言自动归类<input hidden type=file webkitdirectory multiple></label>
  <small>批量命名示例　231x174 ENG.png　·　单张可直接拖入下方对应位置</small><div id=report></div>
- <div class=slots>${sizes.map((s,i)=>`<div><label class=drop>${s} ${l.pics[s]?'✓':''}<div class=slot>${l.pics[s]?'<img src="'+l.pics[s]+'">':'＋ 拖入或选择 PNG'}</div><input type=file hidden accept="image/png"></label><div class=bad>${esc(errors[k+s])}</div>${l.pics[s]?`<button onclick="zoom(this.parentNode.querySelector('img'))">放大</button> <button onclick="removePic('${s}')">移除</button>`:''}</div>`).join('')}</div></div>
+ <div class=slots>${sizes.map((s,i)=>`<div><label class=drop>${s} ${l.pics[s]?'✓':''}<div class=slot>${l.pics[s]?'<img src="'+l.pics[s]+'">':'＋ 拖入或选择图片'}</div><input type=file hidden accept=".png,.jpg,.jpeg,.jfif,.webp,.gif,.bmp,.avif"></label><div class=bad>${esc(errors[k+s])}</div>${l.pics[s]?`<button onclick="zoom(this.parentNode.querySelector('img'))">放大</button> <button onclick="removePic('${s}')">移除</button>`:''}</div>`).join('')}</div></div>
  <div class=panel><h3>${lang(k)} · 游戏文案</h3>${['title','desc'].map((field,i)=>`<div class=row>${i?'游戏描述':'展示标题'}<label class="end ok">导入 TXT<input hidden type=file accept=".txt" onchange="loadText(this,'${field}')"></label></div><textarea id="${field}" rows="${i?12:1}" oninput="d.langs[k].${field}=this.value;changed()">${esc(l[field])}</textarea>`).join('')}<small>支持 Emoji 与多行文本，保存后可脱离源文件使用。</small></div></div>`
  $('#report').textContent=report;$('#report').className=report.includes('失败')?'bad':'ok'
  main.querySelectorAll('.drop').forEach((el,i)=>{
@@ -175,19 +175,35 @@ async function walk(entry){
 }
 async function loadText(input,f){if(input.files[0]){let l=d.langs[k];l[f]=await input.files[0].text();changed();edit()}}
 function removePic(s){if(confirm('移除此图？保存模板后生效。')){delete d.langs[k].pics[s];changed();edit()}}
+async function readArtwork(file,target){
+ const bytes=new Uint8Array(await file.slice(0,16).arrayBuffer())
+ const sig=String.fromCharCode(...bytes)
+ const png=sig.startsWith('\x89PNG\r\n\x1a\n')
+ if(!png&&!sig.startsWith('\xff\xd8\xff')&&!sig.startsWith('BM')&&!/^GIF8[79]a/.test(sig)&&!(sig.startsWith('RIFF')&&sig.slice(8,12)=='WEBP')&&!/^ftyp(avi[fs])/.test(sig.slice(4)))
+  throw Error('不支持的格式，请使用 PNG / JPG / WebP / GIF / BMP / AVIF')
+ let bitmap
+ try{bitmap=await createImageBitmap(file)}catch{throw Error('无法读取图片，请检查文件或浏览器格式支持。')}
+ try{
+  const actual=bitmap.width+'x'+bitmap.height
+  if(!sizes.includes(actual)||(target&&target!==actual))throw Error('实际 '+actual+'，需要 '+(target||sizes.join(' / ')))
+  if(png){
+   const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.readAsDataURL(file)})
+   return {actual,src:'data:image/png;base64,'+src.split(',')[1]}
+  }
+  const canvas=document.createElement('canvas')
+  canvas.width=bitmap.width;canvas.height=bitmap.height
+  canvas.getContext('2d').drawImage(bitmap,0,0)
+  return {actual,src:canvas.toDataURL('image/png')}
+ }finally{bitmap.close()}
+}
 async function upload(files,target){
  if(!files.length)return
  if(target&&files.length!=1)return alert('单个尺寸请一次拖入一张图片')
  let issues=[],ok=0,seen=new Set();document.body.classList.add('busy');errors={}
  try{for(let file of files)try{
- let code=file.name.match(/(?:^|[ _.-])([a-z][a-z0-9-]{1,14})\.png$/i)?.[1].toUpperCase()
+ let code=file.name.match(/(?:^|[ _.-])([a-z][a-z0-9-]{1,14})\.(?:png|jpe?g|jfif|webp|gif|bmp|avif)$/i)?.[1].toUpperCase()
  code=aliases.get(code);if(!target&&!code)throw Error('未识别 Steam 语言，请选择对应语言后单张拖入')
- let src=await new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('文件读取失败'));r.readAsDataURL(file)})
- if(!src.includes('base64,iVBORw0KGgo'))throw Error('请使用有效 PNG 图片')
- src='data:image/png;base64,'+src.split(',')[1]
- let img=new Image();img.src=src;await img.decode()
- let actual=img.naturalWidth+'x'+img.naturalHeight,s=target||actual,c=target?k:code
- if(actual!=s||!sizes.includes(s))throw Error('实际 '+actual+'，需要 '+(target||sizes.join(' / ')))
+ const {actual,src}=await readArtwork(file,target),s=target||actual,c=target?k:code
  let label=file.name.match(/(\d+)[x×](\d+)/i)
  if(!target&&label&&label[1]+'x'+label[2]!=actual&&!confirm(file.name+' 标注与实际不符，按 '+actual+' 导入？'))continue
  if(target&&code&&code!=k&&!confirm('文件语言标记为 '+code+'，确认放入 '+k+'？'))continue
@@ -214,12 +230,14 @@ function swapGames(){let prev=pairs[0];[a,b]=[b,a];work(false);if(mix){document.
 function work(reset=true){
  if(!b){main.innerHTML='<h2>组合工作台</h2>请先添加两款游戏';return}
  let keys=[...new Set([...Object.keys(a.langs),...Object.keys(b.langs)])].sort((x,y)=>Number(y=='SCN')-Number(x=='SCN'))
- if(reset){view=0;active=[keys.find(c=>!missing(a.langs[c])&&!missing(b.langs[c]))||keys[0]]}
+ const eligible=keys.filter(c=>!missing(a.langs[c])&&!missing(b.langs[c]))
+ const gaps=keys.filter(c=>!eligible.includes(c)).map(c=>lang(c)+' · '+[a,b].filter(g=>missing(g.langs[c])).map(g=>g.name+' ('+missing(g.langs[c])+')').join(' / '))
+ if(reset){view=0;active=eligible}
  main.innerHTML=`<div class=row><h2>组合工作台</h2><small class=end>Steam 捆绑包　/　本地制作</small></div>
  <div class=panel><div class=row>左侧<select onchange="a=games[this.selectedIndex];work()">${options(a)}</select><button onclick="swapGames()">⇄ 交换</button>右侧<select onchange="b=games[this.selectedIndex];work()">${options(b)}</select>
  <select style="max-width:180px" onchange="mode=this.value;work()">${['all','image','text'].map((v,i)=>`<option value="${v}" ${v==mode?'selected':''}>${['图片 + 文案','仅图片','仅文案'][i]}</option>`).join('')}</select></div>
- <div class=row style="margin-top:18px">${mix?[a,b].map((g,i)=>`<select id="side${i}" onchange="render()">${Object.keys(g.langs).map(c=>`<option value="${c}">${lang(c)}</option>`).join('')}</select>`).join(' × '):keys.map(c=>`<label class=tag><input type=checkbox ${active.includes(c)?'checked':''} onchange="toggle('${c}',this.checked)"> ${lang(c)}</label>`).join('')}
- <button class=end onclick="mix=!mix;work()">${mix?'恢复同语言':'自定义左右语言'}</button></div></div><div id=result></div>`;render()
+ <div class=row style="margin-top:18px">${mix?"":`<button id="selectAll" onclick="work()">${eligible.length===keys.length?"全部语言":"全选可导出语言"} (${eligible.length}/${keys.length})</button>`}${mix?[a,b].map((g,i)=>`<select id="side${i}" onchange="render()">${Object.keys(g.langs).map(c=>`<option value="${c}">${lang(c)}</option>`).join('')}</select>`).join(' × '):keys.map(c=>`<label class=tag><input type=checkbox ${active.includes(c)?'checked':''} onchange="toggle('${c}',this.checked)"> ${lang(c)}</label>`).join('')}
+ <button class=end onclick="mix=!mix;work()">${mix?'恢复同语言':'自定义左右语言'}</button></div>${!mix&&gaps.length?`<small class=bad>以下语言资料不齐，全选时不包含 · ${esc(gaps.join(' ｜ '))}</small>`:''}</div><div id=result></div>`;render()
 }
 function render(){
  pairs=mix?[[$('#side0').value,$('#side1').value]]:active.map(c=>[c,c])
@@ -247,6 +265,7 @@ async function runExport(){
 }
 reload().then(()=>go(0))
 </script></html>
+
 
 
 
