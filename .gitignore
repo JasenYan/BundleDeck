@@ -1,0 +1,9 @@
+*
+!.gitignore
+!Server.cs
+!build.cmd
+!zh.html
+!index.html
+!LICENSE
+!README.md
+!GUIDE.zh-CN.md

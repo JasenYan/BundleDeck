@@ -1,0 +1,253 @@
+<!doctype html><html lang="zh"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>BundleDeck · Steam 捆绑包工具</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10141c;color:#edf2fa;font:15px/1.6 "Microsoft YaHei",sans-serif;color-scheme:dark}header,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{background:#191f2b;padding:16px 5%;border-bottom:1px solid #303847}strong{font-size:21px;letter-spacing:1px;margin-right:28px}i{color:#68e3cd}main{max-width:1220px;margin:auto;padding:24px}button,input,textarea,select,.tag{background:#242d3c;border:1px solid #364256;color:inherit;font:inherit;border-radius:8px;padding:8px 14px;max-width:100%}button,select,label{cursor:pointer}button:hover,.drop:hover,.over{border-color:#68e3cd!important}button:disabled{opacity:.45;cursor:default}.primary{background:#74ead2;color:#102725;font-weight:bold;border:0}.on,.ok{color:#73e6cf}.on{background:#203d40;border-color:#396864}nav button{background:transparent;border-color:transparent}.end{margin-left:auto}.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;align-items:start}.panel{background:#1a212e;border:1px solid #2e3848;border-radius:14px;padding:21px;margin:14px 0;min-width:0}h2,h3,p{margin:8px 0 15px}.muted,small{color:#9cacc2}input:not([type=checkbox]),textarea{width:100%;background:#121823;margin:6px 0 14px}textarea{resize:vertical}input[type=checkbox]{accent-color:#65e3c8}select{flex:1;min-width:0}.preview{display:flex;justify-content:center;background:#0e131b;align-items:center;height:340px;border-radius:9px;margin:16px 0;overflow:hidden}.preview img{height:auto;max-height:100%;max-width:50%;cursor:zoom-in}.cards,.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.drop{border:2px dashed #41536b;border-radius:12px;text-align:center;display:block;padding:14px;margin:12px 0;cursor:pointer}.slot{height:150px;display:flex;align-items:center;justify-content:center;background:#121823;margin:8px 0}.slot img{max-width:100%;max-height:100%}.bad{color:#ff9989;white-space:pre-wrap}.copy{white-space:pre-wrap;overflow-wrap:anywhere;max-height:290px;overflow:auto;background:#131924;padding:14px;border-radius:8px;margin:10px 0}#tip{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);background:#dcfff7;color:#102725;padding:12px 20px;border-radius:12px;box-shadow:0 4px 24px #0006}dialog{background:#191f2b;border:0;border-radius:12px;max-width:96vw}dialog img{max-width:90vw;max-height:85vh}dialog::backdrop{background:#000b}body.busy{pointer-events:none;opacity:.8}@media(max-width:850px){.grid{display:block}.preview{height:230px}main{padding:12px}}
+#picker{width:820px;padding:24px;color:inherit}
+#choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:7px;max-height:59vh;overflow:auto;margin:16px 0}
+#choices label{padding:10px;background:#242d3c;border:1px solid transparent;border-radius:8px}
+#choices label:has(:checked){border-color:#68e3cd;color:#74ead2}
+#choices label:has(:disabled){opacity:.55;cursor:default}
+</style>
+<header><strong><i>◩</i> BundleDeck</strong><nav></nav><a style="color:#74ead2" href="/">English</a><button class="primary end" onclick="go(3)">＋ 添加游戏</button></header>
+<main></main><div hidden id=tip></div><dialog onclick="this.close()"><img></dialog>
+<dialog id="picker" aria-labelledby="pickerTitle">
+<h3 id="pickerTitle">添加 Steam 语言</h3><small>可多选，灰色表示已添加。阿拉伯语的平台支持有限。</small>
+<div id="choices"></div>
+<div class="row"><small id="total"></small><button class="end" onclick="$('#picker').close()">取消</button><button class="primary" id="applyLang" onclick="applyLangs()">添加所选语言</button></div>
+</dialog>
+<script>
+const steamRows=`SCN 简体中文 schinese zh-CN
+TCN 繁体中文 tchinese zh-TW
+ENG 英语 english en
+JPN 日语 japanese ja
+KOR 韩语 koreana ko
+FRA 法语 french fr
+DEU 德语 german de
+ITA 意大利语 italian it
+ESP 西班牙语（西班牙） spanish es
+LATAM 西班牙语（拉丁美洲） latam es-419
+POR 葡萄牙语（葡萄牙） portuguese pt
+BRA 葡萄牙语（巴西） brazilian pt-BR
+RUS 俄语 russian ru
+UKR 乌克兰语 ukrainian uk
+POL 波兰语 polish pl
+THA 泰语 thai th
+VIE 越南语 vietnamese vi
+IND 印度尼西亚语 indonesian id
+MSA 马来语 malay ms
+ARA 阿拉伯语 arabic ar
+BUL 保加利亚语 bulgarian bg
+CES 捷克语 czech cs
+DAN 丹麦语 danish da
+NLD 荷兰语 dutch nl
+FIN 芬兰语 finnish fi
+ELL 希腊语 greek el
+HUN 匈牙利语 hungarian hu
+NOR 挪威语 norwegian no
+RON 罗马尼亚语 romanian ro
+SWE 瑞典语 swedish sv
+TUR 土耳其语 turkish tr`.split('\n').map(line=>line.trim().split(' '))
+const aliases=new Map()
+for(const [id,,apiCode,webCode] of steamRows)for(const token of [id,apiCode,webCode])aliases.set(token.toUpperCase(),id)
+const $=s=>document.querySelector(s),main=$('main'),sizes=['231x174','460x430','616x706','707x464'],names=Object.fromEntries(steamRows.map(([id,label])=>[id,label])),lang=k=>names[k]||k,esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),empty=()=>({title:'',desc:'',pics:{}}),count=l=>sizes.filter(s=>l?.pics[s]).length,mark=l=>count(l)==4?'✓ 4/4':count(l)+'/4',filled=l=>l?.title.trim()&&l.desc.trim(),out=s=>parseInt(s)*2+'×'+s.split('x')[1]
+let games=[],a,b,d,k,page=0,dirty=false,active=[],mix=false,mode='all',idx=3,view=0,pairs=[],timer,job,report='',errors={}
+async function api(action,data=''){
+ let r=await fetch('/'+action,{method:'POST',headers:{'X-Local':'1'},body:typeof data=='string'?data:JSON.stringify(data)})
+ if(!r.ok)throw Error(await r.text()||'服务未启动');return r.json()
+}
+window.onunhandledrejection=e=>alert(e.reason.message)
+function toast(s){clearTimeout(timer);$('#tip').textContent=s;$('#tip').hidden=false;timer=setTimeout(()=>$('#tip').hidden=true,3500)}
+function zoom(img){$('dialog img').src=img.src;$('dialog').showModal()}
+onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}}
+async function go(n,id){
+ if(dirty&&!confirm('尚未保存，确定放弃本次修改？'))return
+ dirty=false;page=n;report='';errors={}
+ $('nav').innerHTML=['组合工作台','游戏模板库','导出记录'].map((t,i)=>'<button class="'+(i==n?'on':'')+'" onclick="go('+i+')">'+t+'</button>').join('')
+ if(n==0){mix=false;work()}
+ if(n==1)library()
+ if(n==2){let h=await api('history');main.innerHTML='<div class=row><h2>导出记录</h2><button class=end onclick="api(\'open\')">打开导出目录</button></div>'+(h.map((x,i)=>'<div class="panel row">'+esc(x)+'<button class=end>打开文件夹</button></div>').join('')||'尚无导出记录');main.querySelectorAll('.panel button').forEach((btn,i)=>btn.onclick=()=>api('open',h[i]))}
+ if(n==3){d=structuredClone(games.find(g=>g.id==id)||{id:'',name:'',langs:{SCN:empty()}});k=Object.keys(d.langs)[0];edit()}
+}
+function library(){
+ main.innerHTML='<h2>游戏模板库 · '+games.length+'</h2><input placeholder="搜索游戏名称" oninput="filterGames(this.value)"><div class=cards></div>';filterGames('')
+}
+function filterGames(q){
+ $('.cards').innerHTML=games.filter(g=>g.name.toLowerCase().includes(q.toLowerCase())).map(g=>{
+ let pic=Object.values(g.langs).map(l=>l.pics[sizes[0]]||Object.values(l.pics)[0]).find(Boolean)
+ return '<div class=panel><div class=slot>'+(pic?'<img src="'+pic+'">':'暂无封面')+'</div><h3>'+esc(g.name)+'</h3>'+Object.entries(g.langs).map(([c,l])=>'<p>'+lang(c)+'　<span class="'+(count(l)==4?'ok':'')+'">'+mark(l)+'</span>　<small>'+(filled(l)?'文案 ✓':'待补文案')+'</small></p>').join('')+'<button onclick="go(3,\''+g.id+'\')">编辑模板</button></div>'
+ }).join('')||'暂无匹配游戏'
+}
+function changed(){dirty=true;$('#state').textContent='未保存'}
+function addLang(){
+ const box=$('#choices')
+ box.innerHTML=steamRows.map(([id,label])=>{
+ const exists=!!d.langs[id]
+ return `<label><input type="checkbox" value="${id}" ${exists?'checked disabled':''}> ${label} ${exists?'<small>已添加</small>':''}</label>`
+ }).join('')
+ box.onchange=()=>{
+ let n=box.querySelectorAll(':checked:enabled').length
+ $('#total').textContent='已选 '+n+' 种语言'
+ $('#applyLang').disabled=!n
+ }
+ box.onchange()
+ $('#picker').showModal()
+ box.scrollTop=0
+}
+function applyLangs(){
+ const ids=Array.from(document.querySelectorAll('#choices input:checked:enabled'),el=>el.value)
+ if(!ids.length)return
+ for(const id of ids)d.langs[id]=empty()
+ k=ids[0];$('#picker').close();changed();edit()
+}
+function hydrate(g){
+ for(const l of Object.values(g.langs)){
+  if(l.source){
+   l.original=l.pics
+   l.pics=g.langs[l.source].pics
+  }
+ }
+ return g
+}
+function archive(g){
+ const copy=structuredClone(g)
+ for(const l of Object.values(copy.langs))if(l.source){
+  l.pics=l.original
+  delete l.original
+ }
+ return copy
+}
+function dependents(){
+ return Object.keys(d.langs).filter(c=>d.langs[c].source==k)
+}
+function setSource(c){
+ const l=d.langs[k]
+ if(c){
+  if(!l.source)l.original=l.pics
+  l.source=c;l.pics=d.langs[c].pics
+ }else{
+  l.pics=l.original;delete l.original;l.source=''
+ }
+ errors={};report='';changed();edit()
+}
+function deleteLang(){
+ const refs=dependents()
+ if(refs.length)return alert(lang(k)+' 的图片正被 '+refs.map(lang).join('、')+' 使用，请先解除关联。')
+ if(Object.keys(d.langs).length<=1)return alert('请先添加另一种语言，游戏至少保留一种语言。')
+ if(!confirm('删除「'+lang(k)+'」的标题、描述和独立图片？保存模板后生效，其他语言的图片不会被删除。'))return
+ delete d.langs[k];k=Object.keys(d.langs)[0];errors={};report='';changed();edit()
+}
+function linkPanel(l){
+ const refs=dependents()
+ const choices=Object.keys(d.langs).filter(c=>c!=k&&!d.langs[c].source)
+ if(refs.length)return '<p class=ok>图片正在供 '+refs.map(lang).join('、')+' 使用，修改后同步更新。</p>'
+ if(!choices.length)return '<p class=muted>添加另一种语言后可关联图片。</p>'
+ return `<div class=row>图片来源<select aria-label="图片来源" onchange="setSource(this.value)"><option value="">独立上传</option>${choices.map(c=>`<option value="${c}" ${l.source==c?'selected':''}>关联 ${lang(c)} · ${mark(d.langs[c])}</option>`).join('')}</select>${l.source?'<button onclick="setSource(&quot;&quot;)">解除关联</button>':''}</div><small>${l.source?'图片随来源同步，解除后恢复原图。':'关联后将使用来源语言的四张图片。'} 标题和描述独立保存。</small>`
+}
+function edit(){
+ let l=d.langs[k]
+ main.innerHTML=`<div class=row><h2>${d.id?'编辑':'添加'}游戏</h2><small id=state>${dirty?'未保存':''}</small><button class=end onclick="go(1)">返回模板库</button><button class=primary onclick="saveGame()">保存模板</button></div>
+ <div class=panel>内部名称<input maxlength=45 id=name value="${esc(d.name)}" oninput="d.name=this.value;changed()">
+ <div class=row>${Object.keys(d.langs).map(c=>`<button class="${c==k?'on':''}" onclick="k='${c}';edit()">${lang(c)}${d.langs[c].source?" ↗ "+lang(d.langs[c].source):""}　${mark(d.langs[c])}</button>`).join('')}<button onclick="addLang()">＋ 添加语言</button><button class="end bad" onclick="deleteLang()">删除${lang(k)}</button></div></div>
+ <div class=grid><div class=panel><h3>${lang(k)} · PNG 素材　${mark(l)}</h3>${linkPanel(l)}
+ <label class=drop id=folder>＋ 点击或拖入整个文件夹 · 按语言自动归类<input hidden type=file webkitdirectory multiple></label>
+ <small>批量命名示例　231x174 ENG.png　·　单张可直接拖入下方对应位置</small><div id=report></div>
+ <div class=slots>${sizes.map((s,i)=>`<div><label class=drop>${s} ${l.pics[s]?'✓':''}<div class=slot>${l.pics[s]?'<img src="'+l.pics[s]+'">':'＋ 拖入或选择 PNG'}</div><input type=file hidden accept="image/png"></label><div class=bad>${esc(errors[k+s])}</div>${l.pics[s]?`<button onclick="zoom(this.parentNode.querySelector('img'))">放大</button> <button onclick="removePic('${s}')">移除</button>`:''}</div>`).join('')}</div></div>
+ <div class=panel><h3>${lang(k)} · 游戏文案</h3>${['title','desc'].map((field,i)=>`<div class=row>${i?'游戏描述':'展示标题'}<label class="end ok">导入 TXT<input hidden type=file accept=".txt" onchange="loadText(this,'${field}')"></label></div><textarea id="${field}" rows="${i?12:1}" oninput="d.langs[k].${field}=this.value;changed()">${esc(l[field])}</textarea>`).join('')}<small>支持 Emoji 与多行文本，保存后可脱离源文件使用。</small></div></div>`
+ $('#report').textContent=report;$('#report').className=report.includes('失败')?'bad':'ok'
+ main.querySelectorAll('.drop').forEach((el,i)=>{
+ if(i&&l.source){
+  el.querySelector('input').disabled=true
+  el.style.cursor='default'
+  el.parentElement.querySelector('button:last-child')?.remove()
+  el.ondrop=e=>{e.preventDefault();toast('请先解除关联，或在来源语言中替换图片')}
+  return
+ }
+ el.querySelector('input').onchange=e=>upload([...e.target.files],sizes[i-1])
+ el.ondragover=e=>{e.preventDefault();el.classList.add('over')};el.ondragleave=()=>el.classList.remove('over')
+ el.ondrop=async e=>{e.preventDefault();el.classList.remove('over');let items=[...e.dataTransfer.items].map(t=>t.webkitGetAsEntry()).filter(Boolean);await upload((await Promise.all(items.map(walk))).flat(Infinity),sizes[i-1])}
+ })
+}
+ondragover=ondrop=e=>e.preventDefault()
+async function walk(entry){
+ if(entry.isFile)return new Promise((resolve,reject)=>entry.file(resolve,reject))
+ let reader=entry.createReader(),all=[]
+ while(true){let batch=await new Promise((resolve,reject)=>reader.readEntries(resolve,reject));if(!batch.length)break;all.push(...batch)}
+ return Promise.all(all.map(walk))
+}
+async function loadText(input,f){if(input.files[0]){let l=d.langs[k];l[f]=await input.files[0].text();changed();edit()}}
+function removePic(s){if(confirm('移除此图？保存模板后生效。')){delete d.langs[k].pics[s];changed();edit()}}
+async function upload(files,target){
+ if(!files.length)return
+ if(target&&files.length!=1)return alert('单个尺寸请一次拖入一张图片')
+ let issues=[],ok=0,seen=new Set();document.body.classList.add('busy');errors={}
+ try{for(let file of files)try{
+ let code=file.name.match(/(?:^|[ _.-])([a-z][a-z0-9-]{1,14})\.png$/i)?.[1].toUpperCase()
+ code=aliases.get(code);if(!target&&!code)throw Error('未识别 Steam 语言，请选择对应语言后单张拖入')
+ let src=await new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('文件读取失败'));r.readAsDataURL(file)})
+ if(!src.includes('base64,iVBORw0KGgo'))throw Error('请使用有效 PNG 图片')
+ src='data:image/png;base64,'+src.split(',')[1]
+ let img=new Image();img.src=src;await img.decode()
+ let actual=img.naturalWidth+'x'+img.naturalHeight,s=target||actual,c=target?k:code
+ if(actual!=s||!sizes.includes(s))throw Error('实际 '+actual+'，需要 '+(target||sizes.join(' / ')))
+ let label=file.name.match(/(\d+)[x×](\d+)/i)
+ if(!target&&label&&label[1]+'x'+label[2]!=actual&&!confirm(file.name+' 标注与实际不符，按 '+actual+' 导入？'))continue
+ if(target&&code&&code!=k&&!confirm('文件语言标记为 '+code+'，确认放入 '+k+'？'))continue
+ if(d.langs[c]?.source)throw Error(lang(c)+" 已关联图片，请先解除关联");if(d.langs[c]?.pics[s]&&!confirm(file.name+' 将替换 '+c+' '+s+'，继续？'))continue
+ d.langs[c]??=empty();d.langs[c].pics[s]=src;changed();ok++;seen.add(c)
+ }catch(e){let msg='上传失败：'+file.name+' · '+e.message;issues.push(msg);if(target)errors[k+target]=msg}
+ report='已导入 '+ok+' 张 '+[...seen].join(' / ')+'\n'+issues.join('\n');edit()
+ }finally{document.body.classList.remove('busy')}
+}
+async function saveGame(){
+ d.name=d.name.trim();if(!d.name)return alert('请输入内部名称')
+ d.id=await api('save',archive(d));dirty=false;await reload();go(1);toast('模板已保存至本地')
+}
+async function reload(){
+ games=(await api('list')).map(hydrate);a=games.find(g=>g.id==a?.id)||games[0];b=games.find(g=>g.id==b?.id)||games[1]
+}
+function options(g){return games.map(x=>`<option value="${x.id}" ${g==x?'selected':''}>${esc(x.name)}</option>`).join('')}
+function missing(l){
+ if(!l)return '未建档'
+ return [...(mode=='text'?[]:sizes.filter(s=>!l.pics[s])),...(mode=='image'?[]:[!l.title.trim()?'标题':'',!l.desc.trim()?'描述':''])].filter(Boolean).join('、')
+}
+function toggle(c,v){active=v?[...new Set([...active,c])]:active.filter(x=>x!=c);view=0;work(false)}
+function swapGames(){let prev=pairs[0];[a,b]=[b,a];work(false);if(mix){document.getElementById('side0').value=prev[1];document.getElementById('side1').value=prev[0];render()}}
+function work(reset=true){
+ if(!b){main.innerHTML='<h2>组合工作台</h2>请先添加两款游戏';return}
+ let keys=[...new Set([...Object.keys(a.langs),...Object.keys(b.langs)])].sort((x,y)=>Number(y=='SCN')-Number(x=='SCN'))
+ if(reset){view=0;active=[keys.find(c=>!missing(a.langs[c])&&!missing(b.langs[c]))||keys[0]]}
+ main.innerHTML=`<div class=row><h2>组合工作台</h2><small class=end>Steam 捆绑包　/　本地制作</small></div>
+ <div class=panel><div class=row>左侧<select onchange="a=games[this.selectedIndex];work()">${options(a)}</select><button onclick="swapGames()">⇄ 交换</button>右侧<select onchange="b=games[this.selectedIndex];work()">${options(b)}</select>
+ <select style="max-width:180px" onchange="mode=this.value;work()">${['all','image','text'].map((v,i)=>`<option value="${v}" ${v==mode?'selected':''}>${['图片 + 文案','仅图片','仅文案'][i]}</option>`).join('')}</select></div>
+ <div class=row style="margin-top:18px">${mix?[a,b].map((g,i)=>`<select id="side${i}" onchange="render()">${Object.keys(g.langs).map(c=>`<option value="${c}">${lang(c)}</option>`).join('')}</select>`).join(' × '):keys.map(c=>`<label class=tag><input type=checkbox ${active.includes(c)?'checked':''} onchange="toggle('${c}',this.checked)"> ${lang(c)}</label>`).join('')}
+ <button class=end onclick="mix=!mix;work()">${mix?'恢复同语言':'自定义左右语言'}</button></div></div><div id=result></div>`;render()
+}
+function render(){
+ pairs=mix?[[$('#side0').value,$('#side1').value]]:active.map(c=>[c,c])
+ let warnings=[]
+ if(a==b)warnings.push('请选择两款不同的游戏')
+ if(!pairs.length)warnings.push('请勾选导出语言')
+ for(let pair of pairs)[a,b].forEach((g,i)=>{let m=missing(g.langs[pair[i]]);if(m)warnings.push(g.name+' · '+lang(pair[i])+' 缺少 '+m)})
+ let [x,y]=pairs[view]||[],l=a.langs[x],r=b.langs[y],s=sizes[idx]
+ job={left:a.id,right:b.id,mode,pairs,confirmed:false}
+ let title= l?.title&&r?.title?l.title+' x '+r.title:'',desc=filled(l)&&filled(r)?[l,r].map(t=>t.title+'\n'+t.desc).join('\n\n'):''
+ $('#result').innerHTML=`<div class=row>${pairs.map(([u,v],i)=>`<button class="${view==i?'on':''}" onclick="view=${i};render()">${lang(u)+(u==v?'':' × '+lang(v))}</button>`).join('')}<span class=end></span><small>${mode=='text'?0:pairs.length*4} 张 PNG · ${mode=='image'?0:pairs.length*2} 个 TXT</small><button class=primary id=exportBtn ${warnings.length?'disabled':''} onclick="runExport()">一键导出 ↗</button></div>
+ <div class=grid><div class=panel><div class=row><h3>拼图预览</h3><small class=end>点击查看原图</small></div>
+ <div class=preview>${l?.pics[s]&&r?.pics[s]?'<img src="'+l.pics[s]+'"><img src="'+r.pics[s]+'">':'待补齐左右图片'}</div>
+ <div class=row>${sizes.map((z,i)=>`<button class="${idx==i?'on':''}" onclick="idx=${i};render()">${out(z)}</button>`).join('')}</div></div>
+ <div class=panel>${[title,desc].map((t,i)=>`<div class=row><b>${i?'捆绑包描述':'捆绑包标题'}</b><button class=end ${!t||a==b?'disabled':''} onclick="copyText(${i})">复制</button></div><div class=copy id="copy${i}">${esc(t)||'请补齐文案'}</div>`).join('')}
+ <div class=bad>${esc(warnings.join('\n'))}</div><div class=row><button onclick="go(3,a.id)">编辑左侧</button><button onclick="go(3,b.id)">编辑右侧</button></div></div></div>`
+ $('.preview').onclick=()=>{let imgs=$('.preview').querySelectorAll('img');if(imgs.length!=2)return;let cv=document.createElement('canvas');cv.width=imgs[0].naturalWidth*2;cv.height=imgs[0].naturalHeight;imgs.forEach((im,i)=>cv.getContext('2d').drawImage(im,i*cv.width/2,0));zoom({src:cv.toDataURL()})}
+}
+function checkMix(){let [x,y]=pairs[view];return x==y||confirm('左右语言不一致\n左侧 '+a.name+' · '+lang(x)+'\n右侧 '+b.name+' · '+lang(y)+'\n确认继续使用混合语言？')}
+async function copyText(i){if(checkMix()){await navigator.clipboard.writeText($('#copy'+i).textContent);toast('已复制')}}
+async function runExport(){
+ if(!checkMix())return
+ let btn=$('#exportBtn');btn.disabled=true
+ try{let folder=await api('export',{...job,confirmed:true});toast('已导出至 exports/'+folder);await api('open',folder)}finally{btn.disabled=false}
+}
+reload().then(()=>go(0))
+</script></html>
+
+
+
+
